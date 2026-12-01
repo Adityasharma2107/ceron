@@ -113,8 +113,10 @@ class RiskSummaryResponse(BaseModel):
     total_assets: int
     total_analyses: int
     detected_analyses: int
-    overall_severity: Literal["none", "low", "medium", "high"]
+    overall_severity: Literal["none", "low", "medium", "high", "critical"]
     severity_counts: dict[str, int]
+    unresolved_vulnerabilities: int
+    vulnerability_severity_counts: dict[str, int]
 
 
 class RemediationRecommendationResponse(BaseModel):
@@ -210,7 +212,7 @@ class DashboardSummaryResponse(BaseModel):
     total_assets: int
     total_analyses: int
     detected_analyses: int
-    overall_severity: Literal["none", "low", "medium", "high"]
+    overall_severity: Literal["none", "low", "medium", "high", "critical"]
     queued_scans: int
     open_vulnerabilities: int
     critical_vulnerabilities: int
@@ -298,7 +300,7 @@ async def list_analyses(
 async def get_risk_summary_endpoint(
     db: Session = Depends(get_db),
 ):
-    """Return a risk posture summary from stored analyses and assets."""
+    """Return a risk posture summary from analyses, assets, and findings."""
 
     return get_risk_summary(db)
 
