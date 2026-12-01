@@ -52,6 +52,20 @@ export interface RemediationRecommendation {
   last_detected_at: string;
 }
 
+export type RemediationTaskStatus = "open" | "in_progress" | "resolved";
+
+export interface RemediationTask {
+  id: number;
+  recommendation_id: string;
+  title: string;
+  priority: "low" | "medium" | "high";
+  owner: string | null;
+  status: RemediationTaskStatus;
+  resolution_evidence: string | null;
+  created_at: string;
+  updated_at: string;
+}
+
 export interface AssetRecord {
   id: number;
   name: string;
@@ -207,6 +221,70 @@ export async function getRemediationRecommendations(): Promise<
   }
 
   return response.json() as Promise<RemediationRecommendation[]>;
+}
+
+/** Retrieves persisted remediation work items. */
+export async function getRemediationTasks(): Promise<RemediationTask[]> {
+  const response = await fetch(`${API_BASE_URL}/api/v1/remediation/tasks`);
+
+  if (!response.ok) {
+    throw new Error(`Remediation task request failed (${response.status})`);
+  }
+
+  return response.json() as Promise<RemediationTask[]>;
+}
+
+/** Creates a task from a generated remediation recommendation. */
+export async function createRemediationTask(input: {
+  recommendationId: string;
+  title: string;
+  priority: RemediationTask["priority"];
+}): Promise<RemediationTask> {
+  const response = await fetch(`${API_BASE_URL}/api/v1/remediation/tasks`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({
+      recommendation_id: input.recommendationId,
+      title: input.title,
+      priority: input.priority,
+      owner: null,
+    }),
+  });
+
+  if (!response.ok) {
+    throw new Error(`Unable to create remediation task (${response.status})`);
+  }
+
+  return response.json() as Promise<RemediationTask>;
+}
+
+/** Updates the assignment, lifecycle state, and evidence for a task. */
+export async function updateRemediationTask(
+  taskId: number,
+  input: {
+    owner: string | null;
+    status: RemediationTaskStatus;
+    resolutionEvidence: string | null;
+  },
+): Promise<RemediationTask> {
+  const response = await fetch(
+    `${API_BASE_URL}/api/v1/remediation/tasks/${taskId}`,
+    {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        owner: input.owner,
+        status: input.status,
+        resolution_evidence: input.resolutionEvidence,
+      }),
+    },
+  );
+
+  if (!response.ok) {
+    throw new Error(`Unable to update remediation task (${response.status})`);
+  }
+
+  return response.json() as Promise<RemediationTask>;
 }
 
 /**
