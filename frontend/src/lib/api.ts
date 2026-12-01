@@ -66,6 +66,14 @@ export interface RemediationTask {
   updated_at: string;
 }
 
+export interface RemediationTaskEvent {
+  id: number;
+  task_id: number;
+  event_type: "created" | "updated";
+  message: string;
+  created_at: string;
+}
+
 export interface AssetRecord {
   id: number;
   name: string;
@@ -232,6 +240,21 @@ export async function getRemediationTasks(): Promise<RemediationTask[]> {
   }
 
   return response.json() as Promise<RemediationTask[]>;
+}
+
+/** Retrieves the recorded activity history for remediation work items. */
+export async function getRemediationTaskEvents(): Promise<
+  RemediationTaskEvent[]
+> {
+  const response = await fetch(
+    `${API_BASE_URL}/api/v1/remediation/tasks/events`,
+  );
+
+  if (!response.ok) {
+    throw new Error(`Remediation activity request failed (${response.status})`);
+  }
+
+  return response.json() as Promise<RemediationTaskEvent[]>;
 }
 
 /** Creates a task from a generated remediation recommendation. */

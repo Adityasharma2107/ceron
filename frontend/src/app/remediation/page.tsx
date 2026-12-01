@@ -15,9 +15,11 @@ import {
 import {
   createRemediationTask,
   getRemediationRecommendations,
+  getRemediationTaskEvents,
   getRemediationTasks,
   RemediationRecommendation,
   RemediationTask,
+  RemediationTaskEvent,
   updateRemediationTask,
 } from "@/lib/api";
 import { Button } from "@/components/ui/button";
@@ -50,6 +52,7 @@ export default function RemediationPage() {
     RemediationRecommendation[]
   >([]);
   const [tasks, setTasks] = useState<RemediationTask[]>([]);
+  const [taskEvents, setTaskEvents] = useState<RemediationTaskEvent[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [savingTaskId, setSavingTaskId] = useState<number | null>(null);
@@ -57,12 +60,14 @@ export default function RemediationPage() {
   useEffect(() => {
     async function loadRecommendations() {
       try {
-        const [loadedRecommendations, loadedTasks] = await Promise.all([
+        const [loadedRecommendations, loadedTasks, loadedTaskEvents] = await Promise.all([
           getRemediationRecommendations(),
           getRemediationTasks(),
+          getRemediationTaskEvents(),
         ]);
         setRecommendations(loadedRecommendations);
         setTasks(loadedTasks);
+        setTaskEvents(loadedTaskEvents);
       } catch {
         setError("Unable to load remediation recommendations.");
       } finally {
@@ -90,6 +95,16 @@ export default function RemediationPage() {
         priority: recommendation.priority as RemediationTask["priority"],
       });
       setTasks((currentTasks) => [task, ...currentTasks]);
+      setTaskEvents((currentEvents) => [
+        {
+          id: -task.id,
+          task_id: task.id,
+          event_type: "created",
+          message: "Work item created.",
+          created_at: task.created_at,
+        },
+        ...currentEvents,
+      ]);
     } catch {
       setError("Unable to create a remediation work item.");
     } finally {
@@ -117,6 +132,7 @@ export default function RemediationPage() {
         resolutionEvidence: task.resolution_evidence?.trim() || null,
       });
       updateTaskDraft(task.id, updatedTask);
+      setTaskEvents(await getRemediationTaskEvents());
     } catch {
       setError("Unable to update the remediation work item.");
     } finally {
@@ -346,6 +362,27 @@ export default function RemediationPage() {
                       >
                         {savingTaskId === task.id ? "Saving..." : "Save work item"}
                       </Button>
+                    </div>
+
+                    <div className="mt-5 border-t border-border/60 pt-4">
+                      <p className="text-sm font-medium">Activity</p>
+                      <div className="mt-3 space-y-2">
+                        {taskEvents
+                          .filter((event) => event.task_id === task.id)
+                          .map((event) => (
+                            <div
+                              key={event.id}
+                              className="flex flex-col gap-1 text-sm sm:flex-row sm:items-baseline sm:justify-between"
+                            >
+                              <span className="text-muted-foreground">
+                                {event.message}
+                              </span>
+                              <span className="ceron-technical shrink-0 text-xs text-muted-foreground">
+                                {formatDate(event.created_at)}
+                              </span>
+                            </div>
+                          ))}
+                      </div>
                     </div>
                   </article>
                 ))}
