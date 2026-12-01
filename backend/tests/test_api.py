@@ -8,7 +8,7 @@ from sqlalchemy.pool import StaticPool
 from sqlalchemy.orm import sessionmaker
 
 from db.database import Base, get_db
-from db.models import Analysis, AnalysisResult, Asset, Scan, Vulnerability
+from db.models import Analysis, AnalysisResult, Asset, RemediationTask, Scan, Vulnerability
 from main import app
 
 
@@ -333,6 +333,56 @@ def test_remediation_recommendations_are_empty_without_findings():
 
     assert response.status_code == 200
     assert response.json() == []
+
+
+def test_remediation_tasks_support_assignment_and_resolution_evidence():
+    create_response = client.post(
+        "/api/v1/remediation/tasks",
+        json={
+            "recommendation_id": "prompt_injection",
+            "title": "Strengthen prompt-injection defenses",
+            "priority": "high",
+            "owner": "Security engineering",
+        },
+    )
+
+    assert create_response.status_code == 201
+    assert create_response.json()["status"] == "open"
+    assert create_response.json()["owner"] == "Security engineering"
+
+    task_id = create_response.json()["id"]
+    update_response = client.patch(
+        f"/api/v1/remediation/tasks/{task_id}",
+        json={
+            "owner": "Application security",
+            "status": "resolved",
+            "resolution_evidence": "Input validation test added and reviewed.",
+        },
+    )
+
+    assert update_response.status_code == 200
+    assert update_response.json()["status"] == "resolved"
+    assert update_response.json()["owner"] == "Application security"
+    assert update_response.json()["resolution_evidence"] == (
+        "Input validation test added and reviewed."
+    )
+
+    list_response = client.get("/api/v1/remediation/tasks")
+    assert list_response.status_code == 200
+    assert len(list_response.json()) == 1
+
+
+def test_remediation_task_update_rejects_unknown_task():
+    response = client.patch(
+        "/api/v1/remediation/tasks/999",
+        json={
+            "owner": None,
+            "status": "in_progress",
+            "resolution_evidence": None,
+        },
+    )
+
+    assert response.status_code == 404
 
 
 def test_remediation_recommendations_aggregate_detector_findings():

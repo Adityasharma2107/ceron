@@ -7,7 +7,7 @@ from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 
 from db.database import get_db
-from db.models import Asset, Analysis, Scan, Vulnerability
+from db.models import Asset, Analysis, RemediationTask, Scan, Vulnerability
 from services.analyzer import analyze_text
 from services.analysis_service import get_analyses, save_analysis
 from services.asset_service import (
@@ -19,6 +19,11 @@ from services.asset_service import (
 )
 from services.risk_service import get_risk_summary
 from services.remediation_service import get_remediation_recommendations
+from services.remediation_task_service import (
+    create_remediation_task,
+    get_remediation_tasks,
+    update_remediation_task,
+)
 from services.scan_service import create_scan, get_scans
 from services.vulnerability_service import (
     create_vulnerability,
@@ -130,6 +135,37 @@ class RemediationRecommendationResponse(BaseModel):
     categories: list[str]
     affected_analyses: int
     last_detected_at: str
+
+
+class RemediationTaskCreateRequest(BaseModel):
+    """An operator-owned task created from a remediation recommendation."""
+
+    recommendation_id: str = Field(min_length=1, max_length=100)
+    title: str = Field(min_length=1, max_length=255)
+    priority: Literal["low", "medium", "high"]
+    owner: str | None = Field(default=None, max_length=255)
+
+
+class RemediationTaskUpdateRequest(BaseModel):
+    """A lifecycle update for a remediation task."""
+
+    owner: str | None = Field(default=None, max_length=255)
+    status: Literal["open", "in_progress", "resolved"]
+    resolution_evidence: str | None = None
+
+
+class RemediationTaskResponse(BaseModel):
+    """A persisted remediation task and its completion evidence."""
+
+    id: int
+    recommendation_id: str
+    title: str
+    priority: Literal["low", "medium", "high"]
+    owner: str | None
+    status: Literal["open", "in_progress", "resolved"]
+    resolution_evidence: str | None
+    created_at: str
+    updated_at: str
 
 
 class ScanCreateRequest(BaseModel):
@@ -315,6 +351,77 @@ async def list_remediation_recommendations(
     """Return actionable guidance for currently recorded detector findings."""
 
     return get_remediation_recommendations(db)
+
+
+def remediation_task_to_response(task: RemediationTask) -> dict:
+    """Convert a remediation task into the public API response shape."""
+
+    return {
+        "id": task.id,
+        "recommendation_id": task.recommendation_id,
+        "title": task.title,
+        "priority": task.priority,
+        "owner": task.owner,
+        "status": task.status,
+        "resolution_evidence": task.resolution_evidence,
+        "created_at": task.created_at.isoformat(),
+        "updated_at": task.updated_at.isoformat(),
+    }
+
+
+@app.post(
+    "/api/v1/remediation/tasks",
+    response_model=RemediationTaskResponse,
+    status_code=201,
+)
+async def create_remediation_task_endpoint(
+    request: RemediationTaskCreateRequest,
+    db: Session = Depends(get_db),
+):
+    """Create a trackable response to a remediation recommendation."""
+
+    task = create_remediation_task(
+        db=db,
+        recommendation_id=request.recommendation_id,
+        title=request.title,
+        priority=request.priority,
+        owner=request.owner,
+    )
+    return remediation_task_to_response(task)
+
+
+@app.get(
+    "/api/v1/remediation/tasks",
+    response_model=list[RemediationTaskResponse],
+)
+async def list_remediation_tasks(db: Session = Depends(get_db)):
+    """Return current remediation work items."""
+
+    return [remediation_task_to_response(task) for task in get_remediation_tasks(db)]
+
+
+@app.patch(
+    "/api/v1/remediation/tasks/{task_id}",
+    response_model=RemediationTaskResponse,
+)
+async def update_remediation_task_endpoint(
+    task_id: int,
+    request: RemediationTaskUpdateRequest,
+    db: Session = Depends(get_db),
+):
+    """Update ownership, status, and resolution evidence for a task."""
+
+    task = update_remediation_task(
+        db=db,
+        task_id=task_id,
+        owner=request.owner,
+        status=request.status,
+        resolution_evidence=request.resolution_evidence,
+    )
+    if task is None:
+        raise HTTPException(status_code=404, detail="Remediation task not found")
+
+    return remediation_task_to_response(task)
 
 
 # ============================================================
