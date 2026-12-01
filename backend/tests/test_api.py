@@ -371,6 +371,14 @@ def test_remediation_tasks_support_assignment_and_resolution_evidence():
     assert list_response.status_code == 200
     assert len(list_response.json()) == 1
 
+    events_response = client.get("/api/v1/remediation/tasks/events")
+    assert events_response.status_code == 200
+    assert [event["event_type"] for event in events_response.json()] == [
+        "updated",
+        "created",
+    ]
+    assert events_response.json()[0]["task_id"] == task_id
+
 
 def test_remediation_task_update_rejects_unknown_task():
     response = client.patch(

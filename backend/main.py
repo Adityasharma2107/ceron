@@ -7,7 +7,14 @@ from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 
 from db.database import get_db
-from db.models import Asset, Analysis, RemediationTask, Scan, Vulnerability
+from db.models import (
+    Asset,
+    Analysis,
+    RemediationTask,
+    RemediationTaskEvent,
+    Scan,
+    Vulnerability,
+)
 from services.analyzer import analyze_text
 from services.analysis_service import get_analyses, save_analysis
 from services.asset_service import (
@@ -21,6 +28,7 @@ from services.risk_service import get_risk_summary
 from services.remediation_service import get_remediation_recommendations
 from services.remediation_task_service import (
     create_remediation_task,
+    get_remediation_task_events,
     get_remediation_tasks,
     update_remediation_task,
 )
@@ -166,6 +174,16 @@ class RemediationTaskResponse(BaseModel):
     resolution_evidence: str | None
     created_at: str
     updated_at: str
+
+
+class RemediationTaskEventResponse(BaseModel):
+    """An audit event recorded for a remediation work item."""
+
+    id: int
+    task_id: int
+    event_type: Literal["created", "updated"]
+    message: str
+    created_at: str
 
 
 class ScanCreateRequest(BaseModel):
@@ -369,6 +387,18 @@ def remediation_task_to_response(task: RemediationTask) -> dict:
     }
 
 
+def remediation_task_event_to_response(event: RemediationTaskEvent) -> dict:
+    """Convert a remediation task audit event into a public response."""
+
+    return {
+        "id": event.id,
+        "task_id": event.task_id,
+        "event_type": event.event_type,
+        "message": event.message,
+        "created_at": event.created_at.isoformat(),
+    }
+
+
 @app.post(
     "/api/v1/remediation/tasks",
     response_model=RemediationTaskResponse,
@@ -398,6 +428,19 @@ async def list_remediation_tasks(db: Session = Depends(get_db)):
     """Return current remediation work items."""
 
     return [remediation_task_to_response(task) for task in get_remediation_tasks(db)]
+
+
+@app.get(
+    "/api/v1/remediation/tasks/events",
+    response_model=list[RemediationTaskEventResponse],
+)
+async def list_remediation_task_events(db: Session = Depends(get_db)):
+    """Return the audit history for all remediation work items."""
+
+    return [
+        remediation_task_event_to_response(event)
+        for event in get_remediation_task_events(db)
+    ]
 
 
 @app.patch(

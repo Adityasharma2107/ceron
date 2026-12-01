@@ -249,3 +249,19 @@ class RemediationTask(Base):
         onupdate=lambda: datetime.now(UTC),
         nullable=False,
     )
+
+
+class RemediationTaskEvent(Base):
+    """An append-only audit event for a remediation task."""
+
+    __tablename__ = "remediation_task_events"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    task_id: Mapped[int] = mapped_column(
+        ForeignKey("remediation_tasks.id", ondelete="CASCADE"), nullable=False
+    )
+    event_type: Mapped[str] = mapped_column(String(50), nullable=False)
+    message: Mapped[str] = mapped_column(Text, nullable=False)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime, default=lambda: datetime.now(UTC), nullable=False
+    )

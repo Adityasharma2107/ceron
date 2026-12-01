@@ -1,7 +1,7 @@
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from db.models import RemediationTask
+from db.models import RemediationTask, RemediationTaskEvent
 
 
 def create_remediation_task(
@@ -20,6 +20,14 @@ def create_remediation_task(
         owner=owner,
     )
     db.add(task)
+    db.flush()
+    db.add(
+        RemediationTaskEvent(
+            task_id=task.id,
+            event_type="created",
+            message="Work item created.",
+        )
+    )
     db.commit()
     db.refresh(task)
     return task
@@ -30,6 +38,15 @@ def get_remediation_tasks(db: Session) -> list[RemediationTask]:
 
     statement = select(RemediationTask).order_by(
         RemediationTask.updated_at.desc(), RemediationTask.id.desc()
+    )
+    return list(db.scalars(statement))
+
+
+def get_remediation_task_events(db: Session) -> list[RemediationTaskEvent]:
+    """Return audit activity with the newest events first."""
+
+    statement = select(RemediationTaskEvent).order_by(
+        RemediationTaskEvent.created_at.desc(), RemediationTaskEvent.id.desc()
     )
     return list(db.scalars(statement))
 
@@ -47,9 +64,25 @@ def update_remediation_task(
     if task is None:
         return None
 
+    changes = []
+    if task.owner != owner:
+        changes.append("owner updated")
+    if task.status != status:
+        changes.append(f"status changed to {status.replace('_', ' ')}")
+    if task.resolution_evidence != resolution_evidence:
+        changes.append("resolution evidence updated")
+
     task.owner = owner
     task.status = status
     task.resolution_evidence = resolution_evidence
+    if changes:
+        db.add(
+            RemediationTaskEvent(
+                task_id=task.id,
+                event_type="updated",
+                message="; ".join(changes).capitalize() + ".",
+            )
+        )
     db.commit()
     db.refresh(task)
     return task
