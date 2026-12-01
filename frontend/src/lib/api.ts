@@ -37,6 +37,8 @@ export interface RiskSummary {
   detected_analyses: number;
   overall_severity: string;
   severity_counts: Record<string, number>;
+  unresolved_vulnerabilities: number;
+  vulnerability_severity_counts: Record<string, number>;
 }
 
 export interface RemediationRecommendation {

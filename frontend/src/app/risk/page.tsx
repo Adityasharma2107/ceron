@@ -15,12 +15,17 @@ import {
 import { getRiskSummary, RiskSummary } from "@/lib/api";
 
 const severities = ["high", "medium", "low", "none"];
+const vulnerabilitySeverities = ["critical", "high", "medium", "low"];
 
 function formatSeverity(severity: string) {
   return severity.charAt(0).toUpperCase() + severity.slice(1);
 }
 
 function severityClassName(severity: string) {
+  if (severity === "critical") {
+    return "text-rose-500";
+  }
+
   if (severity === "high") {
     return "text-destructive";
   }
@@ -60,7 +65,7 @@ export default function RiskPage() {
       <PageContainer>
         <PageHeader
           title="Risk"
-          description="Understand the current posture derived from Ceron's recorded security analyses."
+          description="Understand the current posture derived from Ceron's recorded analyses and unresolved findings."
         />
 
         {loading && (
@@ -107,9 +112,9 @@ export default function RiskPage() {
 
               <Card glow="danger">
                 <CardHeader>
-                  <CardDescription>Threats detected</CardDescription>
+                  <CardDescription>Unresolved findings</CardDescription>
                   <CardTitle className="ceron-technical text-3xl text-destructive">
-                    {summary.detected_analyses}
+                    {summary.unresolved_vulnerabilities}
                   </CardTitle>
                 </CardHeader>
               </Card>
@@ -119,7 +124,7 @@ export default function RiskPage() {
               <CardHeader className="border-b border-border/60">
                 <CardTitle>Analysis severity distribution</CardTitle>
                 <CardDescription>
-                  This posture is calculated from persisted AI analysis results. Asset vulnerability scanning is not included yet.
+                  Detector result counts are shown independently from vulnerability exposure.
                 </CardDescription>
               </CardHeader>
 
@@ -137,6 +142,35 @@ export default function RiskPage() {
                         className={`ceron-technical mt-2 text-3xl font-semibold ${severityClassName(severity)}`}
                       >
                         {summary.severity_counts[severity] ?? 0}
+                      </p>
+                    </div>
+                  ))}
+                </div>
+              </CardContent>
+            </Card>
+
+            <Card className="mt-4" glow="danger">
+              <CardHeader className="border-b border-border/60">
+                <CardTitle>Unresolved vulnerability exposure</CardTitle>
+                <CardDescription>
+                  Open and accepted-risk findings contribute to the current posture. Findings can be recorded manually or imported; scanner execution remains unavailable.
+                </CardDescription>
+              </CardHeader>
+
+              <CardContent className="pt-6">
+                <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+                  {vulnerabilitySeverities.map((severity) => (
+                    <div
+                      key={severity}
+                      className="rounded-xl border border-border/70 bg-background/40 p-4"
+                    >
+                      <p className="text-sm text-muted-foreground">
+                        {formatSeverity(severity)}
+                      </p>
+                      <p
+                        className={`ceron-technical mt-2 text-3xl font-semibold ${severityClassName(severity)}`}
+                      >
+                        {summary.vulnerability_severity_counts[severity] ?? 0}
                       </p>
                     </div>
                   ))}
