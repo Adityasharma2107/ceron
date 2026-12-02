@@ -1,4 +1,5 @@
 from logging.config import fileConfig
+import os
 
 from alembic import context
 from sqlalchemy import engine_from_config, pool
@@ -8,6 +9,12 @@ from db.models import Analysis, AnalysisResult, Asset
 
 # Alembic Config object.
 config = context.config
+
+# Use the runtime database URL when supplied by local or container deployment.
+config.set_main_option(
+    "sqlalchemy.url",
+    os.getenv("DATABASE_URL", config.get_main_option("sqlalchemy.url")),
+)
 
 # Configure Python logging from alembic.ini.
 if config.config_file_name is not None:

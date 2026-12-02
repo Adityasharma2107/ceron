@@ -57,6 +57,14 @@ app.add_middleware(
 )
 
 
+@app.get("/healthz")
+async def health_check(db: Session = Depends(get_db)):
+    """Confirm that the API and its required database connection are ready."""
+
+    get_platform_status(db)
+    return {"status": "ok"}
+
+
 # ============================================================
 # Analysis API
 # ============================================================

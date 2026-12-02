@@ -845,3 +845,10 @@ def test_platform_status_reports_safe_readiness_information():
         "scan_execution_enabled": False,
         "authentication_enabled": False,
     }
+
+
+def test_health_check_confirms_api_and_database_readiness():
+    response = client.get("/healthz")
+
+    assert response.status_code == 200
+    assert response.json() == {"status": "ok"}
