@@ -2,6 +2,30 @@
 const API_BASE_URL =
   process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8000";
 
+export const AUTH_TOKEN_STORAGE_KEY = "ceron-auth-token";
+
+export function getAuthToken() {
+  return typeof window === "undefined"
+    ? null
+    : window.localStorage.getItem(AUTH_TOKEN_STORAGE_KEY);
+}
+
+export function clearAuthToken() {
+  window.localStorage.removeItem(AUTH_TOKEN_STORAGE_KEY);
+}
+
+export function getAuthHeaders() {
+  const token = getAuthToken();
+  return token ? { Authorization: `Bearer ${token}` } : {};
+}
+
+async function fetch(input: RequestInfo | URL, init?: RequestInit) {
+  const headers = new Headers(init?.headers);
+  const token = getAuthToken();
+  if (token) headers.set("Authorization", `Bearer ${token}`);
+  return globalThis.fetch(input, { ...init, headers });
+}
+
 // Result returned by an individual Ceron detector.
 export interface DetectorResult {
   detected: boolean;

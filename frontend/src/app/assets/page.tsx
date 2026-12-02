@@ -8,6 +8,7 @@ import {
 } from "react";
 
 import { AppShell } from "@/components/layout/app-shell";
+import { getAuthHeaders } from "@/lib/api";
 import { PageContainer } from "@/components/layout/page-container";
 import { PageHeader } from "@/components/layout/page-header";
 import { Button } from "@/components/ui/button";
@@ -50,7 +51,9 @@ export default function AssetsPage() {
   useEffect(() => {
     async function fetchAssets() {
       try {
-        const response = await fetch(`${API_URL}/api/v1/assets`);
+        const response = await fetch(`${API_URL}/api/v1/assets`, {
+          headers: getAuthHeaders(),
+        });
 
         if (!response.ok) {
           throw new Error("Failed to fetch assets");
@@ -102,6 +105,7 @@ export default function AssetsPage() {
         {
           method: isEditing ? "PUT" : "POST",
           headers: {
+            ...getAuthHeaders(),
             "Content-Type": "application/json",
           },
           body: JSON.stringify({
@@ -158,6 +162,7 @@ export default function AssetsPage() {
         `${API_URL}/api/v1/assets/${asset.id}`,
         {
           method: "DELETE",
+          headers: getAuthHeaders(),
         },
       );
 

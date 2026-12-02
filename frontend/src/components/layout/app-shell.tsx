@@ -1,6 +1,7 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState, useSyncExternalStore } from "react";
+import { useRouter } from "next/navigation";
 
 import { Sidebar } from "@/components/layout/sidebar";
 import { Topbar } from "@/components/layout/topbar";
@@ -9,14 +10,31 @@ import {
   SheetContent,
   SheetTitle,
 } from "@/components/ui/sheet";
+import { getAuthToken } from "@/lib/api";
 
 interface AppShellProps {
   children: React.ReactNode;
 }
 
 export function AppShell({ children }: AppShellProps) {
+  const router = useRouter();
+  const authenticated = useSyncExternalStore(
+    () => () => {},
+    getAuthToken,
+    () => null,
+  );
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+
+  useEffect(() => {
+    if (!authenticated) {
+      router.replace("/login");
+    }
+  }, [authenticated, router]);
+
+  if (!authenticated) {
+    return null;
+  }
 
   return (
     <div className="flex h-screen w-full min-w-0 overflow-hidden bg-background">
