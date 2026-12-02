@@ -3,6 +3,7 @@ from typing import Literal
 
 from fastapi import Depends, FastAPI, HTTPException, Query
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import JSONResponse
 from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 
@@ -40,6 +41,7 @@ from services.vulnerability_service import (
 )
 from services.dashboard_service import get_dashboard_summary
 from services.platform_service import get_platform_status
+from services.auth_service import authenticate, create_session, create_user, get_session_user, user_count
 
 
 app = FastAPI()
@@ -57,12 +59,69 @@ app.add_middleware(
 )
 
 
+@app.middleware("http")
+async def require_authenticated_api(request, call_next):
+    """Require a valid local bearer session for the Ceron API."""
+
+    path = request.url.path
+    if not path.startswith("/api/v1/") or path.startswith("/api/v1/auth/"):
+        return await call_next(request)
+
+    authorization = request.headers.get("Authorization", "")
+    if not authorization.startswith("Bearer "):
+        return JSONResponse(status_code=401, content={"detail": "Authentication required"})
+
+    db_generator = request.app.dependency_overrides.get(get_db, get_db)()
+    db = next(db_generator)
+    try:
+        if get_session_user(db, authorization.removeprefix("Bearer ")) is None:
+            return JSONResponse(status_code=401, content={"detail": "Invalid or expired session"})
+    finally:
+        db_generator.close()
+    return await call_next(request)
+
+
 @app.get("/healthz")
 async def health_check(db: Session = Depends(get_db)):
     """Confirm that the API and its required database connection are ready."""
 
     get_platform_status(db)
     return {"status": "ok"}
+
+
+class AuthCredentials(BaseModel):
+    username: str = Field(min_length=3, max_length=100, pattern=r"^[a-zA-Z0-9_.-]+$")
+    password: str = Field(min_length=12, max_length=256)
+
+
+class AuthSessionResponse(BaseModel):
+    token: str
+    username: str
+    role: Literal["admin"]
+
+
+@app.get("/api/v1/auth/status")
+async def auth_status(db: Session = Depends(get_db)):
+    """Tell the local UI whether first-admin bootstrap is still available."""
+    return {"bootstrap_required": user_count(db) == 0}
+
+
+@app.post("/api/v1/auth/bootstrap", response_model=AuthSessionResponse, status_code=201)
+async def bootstrap_admin(credentials: AuthCredentials, db: Session = Depends(get_db)):
+    """Create the first local administrator exactly once."""
+    if user_count(db):
+        raise HTTPException(status_code=409, detail="Initial administrator already exists")
+    user = create_user(db, credentials.username, credentials.password)
+    return {"token": create_session(db, user), "username": user.username, "role": user.role}
+
+
+@app.post("/api/v1/auth/login", response_model=AuthSessionResponse)
+async def login(credentials: AuthCredentials, db: Session = Depends(get_db)):
+    """Create a 24-hour local bearer session for an existing operator."""
+    user = authenticate(db, credentials.username, credentials.password)
+    if user is None:
+        raise HTTPException(status_code=401, detail="Invalid username or password")
+    return {"token": create_session(db, user), "username": user.username, "role": user.role}
 
 
 # ============================================================

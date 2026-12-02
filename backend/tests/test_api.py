@@ -9,6 +9,7 @@ from sqlalchemy.orm import sessionmaker
 
 from db.database import Base, get_db
 from db.models import Analysis, AnalysisResult, Asset, RemediationTask, Scan, Vulnerability
+from services.auth_service import create_session, create_user
 from main import app
 
 
@@ -40,6 +41,10 @@ client = TestClient(app)
 
 def setup_function():
     Base.metadata.create_all(bind=engine)
+    db = TestingSessionLocal()
+    user = create_user(db, "test-admin", "secure-test-password")
+    client.headers["Authorization"] = f"Bearer {create_session(db, user)}"
+    db.close()
 
 
 def teardown_function():
